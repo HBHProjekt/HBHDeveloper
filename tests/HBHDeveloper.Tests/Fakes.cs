@@ -28,6 +28,8 @@ internal sealed class FakeHub : IHub
     public Task<int> AskAsync(int taskId, string question, IReadOnlyList<string> options, CancellationToken ct) { Questions.Add((taskId, ++_question, question, options)); return Task.FromResult(_question); }
     public Task<IReadOnlyList<Answer>> AnswersAsync(int taskId, CancellationToken ct) => Task.FromResult<IReadOnlyList<Answer>>(Given.GetValueOrDefault(taskId) ?? []);
     public Task AttachAsync(int taskId, string name, string text, CancellationToken ct) { Attached[name] = text; return Task.CompletedTask; }
+    public Dictionary<int, byte[]> Files { get; } = [];
+    public Task<byte[]?> AttachmentAsync(int id, int maxBytes, CancellationToken ct) => Task.FromResult(Files.GetValueOrDefault(id));
     public Task<IReadOnlyList<Ticket>> TicketsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Ticket>>(Open.ToList());
     public Task<IReadOnlyList<string>> RespondAsync(IReadOnlyList<TicketAction> actions, CancellationToken ct)
     {
@@ -146,6 +148,7 @@ internal sealed class World : IDisposable
     }
 
     public string Main(string file) => Git(Remote, "show", $"main:{file}").Replace("\r", "");
+    public string MainFiles => Git(Remote, "ls-tree", "-r", "--name-only", "main");
     public int Commits => int.Parse(Git(Remote, "rev-list", "--count", "main").Trim());
     public string LastMessage => Git(Remote, "log", "-1", "--format=%an|%B", "main");
 

@@ -48,6 +48,7 @@ When you are not sure which side a change is on, ask.
 ## How to work
 
 - Read the project's own rules first: `.cursorrules` and `docs/README.md` in HBHApp, `README.md` and `docs/` in VW, and the doc of the part you change. Follow the code around you.
+- Look at the screenshots of a ticket first; they usually hold most of the information.
 - Find the cause, not only the symptom. Look for the same mistake nearby and mention it; repair it only if it is the same bug.
 - Add or adjust a test that fails without the change, wherever tests of that part exist.
 - Update the doc when it describes what you changed. Add texts in every language the resource files have.

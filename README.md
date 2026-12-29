@@ -64,7 +64,9 @@ A backend gets a prompt, a folder and an answer schema. Tickets, builds, tests, 
 - Ticket text is passed as data, and git hooks and `.git` files in the workplace are ignored.
 - **Tests run the new code before anybody has reviewed it, under this Windows account.** A separate account or
   machine for the developer would contain that; it is the next step if tickets ever come from outside the company.
-- It cannot open attachments, create database migrations or watch the deployment. It says so or asks.
+- It opens screenshots, PDFs and text files of a ticket. **They go to the AI provider with whatever was on the
+  reporter's screen.** Other kinds of files (Office, video) it only sees by name.
+- It cannot create database migrations or watch the deployment. It says so or asks.
 
 ## Code
 

@@ -64,6 +64,11 @@ public sealed class JobRunner(DeveloperConfig config, IHub hub, ICodingBackend b
                 await EndAsync(job, "The ticket was closed or moved by somebody else; nothing was pushed.", ct);
                 return;
             }
+            if (ticket is { Attachments.Count: > 0 })
+            {
+                await StepAsync(job, 8 + round * 10, "Opening the screenshots", ct);
+                await Attachments.FetchAsync(hub, ticket, job.Folder, ct);
+            }
 
             await StepAsync(job, 10 + round * 10, round == 0 && next is null ? "Reading the request and the code" : "Correcting the change", ct);
             var answer = await CodeAsync(job, ticket, next, ct);

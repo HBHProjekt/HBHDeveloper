@@ -42,4 +42,26 @@ public sealed class WorkFlowTests : FlowTests
         await _w.Round();
         Assert.Equal("x\n", _w.Main("thing.cs"));
     }
+
+    [Fact]
+    public async Task Screenshots_LieReadyForAuthorAndReviewer_AndAreNeverCommitted()
+    {
+        var ticket = _w.Ticket();
+        ticket.Attachments.Add(new TicketAttachment { Id = 55, FileName = "..\\..\\my screen.png", ContentType = "image/png" });
+        ticket.Attachments.Add(new TicketAttachment { Id = 56, FileName = "gone.png", ContentType = "image/png" });
+        _w.Hub.Files[55] = [1, 2, 3];
+        byte[]? seen = null;
+        _w.Ai.Codes("changed", "repair", folder =>
+        {
+            seen = File.ReadAllBytes(Path.Combine(folder, "..", "attachments", "55-myscreen.png"));
+            Write("thing.cs", "x\n")(folder);
+        }).Says("push");
+        await _w.Round();
+
+        Assert.Equal([1, 2, 3], seen);
+        Assert.All(_w.Ai.Seen, r => Assert.Contains("`attachments/55-myscreen.png`", r.Prompt));
+        Assert.Contains("gone.png: could not be opened", _w.Ai.Seen[0].Prompt);
+        Assert.Equal("x\n", _w.Main("thing.cs"));
+        Assert.DoesNotContain("attachments", _w.MainFiles);
+    }
 }

@@ -37,7 +37,15 @@ public sealed class TicketMessage
     public string Text { get; set; } = "";
 }
 
-public sealed class TicketAttachment { public string FileName { get; set; } = ""; public string ContentType { get; set; } = ""; }
+public sealed class TicketAttachment
+{
+    public int Id { get; set; }
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    /// <summary>Where the AI finds it, once fetched.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string? LocalPath { get; set; }
+}
+
 public sealed class TicketExport { public List<Ticket> Tickets { get; set; } = []; }
 
 public sealed class TicketAction
@@ -78,6 +86,8 @@ public interface IHub
     Task<IReadOnlyList<Answer>> AnswersAsync(int taskId, CancellationToken ct);
     Task AttachAsync(int taskId, string name, string text, CancellationToken ct);
     Task<IReadOnlyList<Ticket>> TicketsAsync(CancellationToken ct);
+    /// <summary>Null when it is gone or larger than <paramref name="maxBytes"/>.</summary>
+    Task<byte[]?> AttachmentAsync(int id, int maxBytes, CancellationToken ct);
     /// <summary>Checked first, then applied. Returns what was held back, empty when all went through.</summary>
     Task<IReadOnlyList<string>> RespondAsync(IReadOnlyList<TicketAction> actions, CancellationToken ct);
 }
@@ -264,6 +274,16 @@ public sealed class HubClient : IHub, IDisposable
 
     public async Task<IReadOnlyList<Ticket>> TicketsAsync(CancellationToken ct)
         => (await CallAsync(HttpMethod.Get, "api/support/handoff", null, ct)).Deserialize<TicketExport>(Json.Options)!.Tickets;
+
+    public async Task<byte[]?> AttachmentAsync(int id, int maxBytes, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Get, $"api/support/attachments/{id}", null, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound || response.Content.Headers.ContentLength > maxBytes)
+            return null;
+        response.EnsureSuccessStatusCode();
+        var content = await response.Content.ReadAsByteArrayAsync(ct);
+        return content.Length <= maxBytes ? content : null;
+    }
 
     public async Task<IReadOnlyList<string>> RespondAsync(IReadOnlyList<TicketAction> actions, CancellationToken ct)
     {

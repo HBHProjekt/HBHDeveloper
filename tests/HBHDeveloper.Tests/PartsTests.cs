@@ -133,6 +133,16 @@ public sealed class PartsTests
     }
 
     [Fact]
+    public async Task Attachments_AreFetched_UnlessGoneOrTooLarge()
+    {
+        using var hub = Hub((r, _) => r.RequestUri!.AbsolutePath == "/api/support/attachments/5" ? (HttpStatusCode.OK, "abc") : (HttpStatusCode.NotFound, ""));
+        Assert.Equal("abc"u8.ToArray(), await hub.AttachmentAsync(5, 10, default));
+        Assert.Null(await hub.AttachmentAsync(5, 2, default));
+        Assert.Null(await hub.AttachmentAsync(6, 10, default));
+        Assert.Null(Attachments.PathOf(new TicketAttachment { Id = 1, FileName = "tool.exe", ContentType = "application/octet-stream" }));
+    }
+
+    [Fact]
     public async Task ABusyInstance_DoesNotKeepTheAgentFromNewWork()
     {
         using var hub = Hub((_, body) => body.Contains("instanceId") ? (HttpStatusCode.BadRequest, """{"error":"Instance is already working on task 3"}""") : (HttpStatusCode.OK, """{"success":true,"taskId":4,"title":"T","input":{"ticketId":12}}"""));
