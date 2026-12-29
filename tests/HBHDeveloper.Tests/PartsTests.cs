@@ -142,6 +142,27 @@ public sealed class PartsTests
         Assert.Null(Attachments.PathOf(new TicketAttachment { Id = 1, FileName = "tool.exe", ContentType = "application/octet-stream" }));
     }
 
+    /// <summary>As HBHApp writes them: its response classes keep their capital letters, its unnamed answers do not.</summary>
+    [Fact]
+    public async Task Answers_AreReadInTheCasingHbhAppUses()
+    {
+        using var hub = Hub((r, _) => (HttpStatusCode.OK, r.RequestUri!.AbsolutePath.Split("virtualworkforce/")[1] switch
+        {
+            "ping" => """{"Status":"ok","Service":"hbhapp","UtcNow":"2026-12-29T17:00:00Z","Scopes":["support.read"]}""",
+            "agents/register" => """{"Success":true,"AgentId":1,"InstanceId":"i"}""",
+            "runs/start" => """{"Success":true,"TaskId":7,"TaskNumber":"VT-7"}""",
+            "tasks/claim" => """{"Success":true,"TaskId":7,"Title":"T","Input":{"ticketId":12}}""",
+            "tasks/pending/hbh-developer" => """[{"TaskId":7,"TaskNumber":"VT-7","Title":"T","Priority":"Normal"}]""",
+            _ => """{"answers":[{"messageId":3,"question":"q","response":"yes"}],"unanswered":[],"userMessages":[]}"""
+        }));
+        Assert.Equal("support.read", Assert.Single(await hub.PingAsync(default)));
+        await hub.RegisterAsync(default);
+        Assert.Equal(7, await hub.StartRunAsync("t", "d", default));
+        Assert.Equal("12", (await hub.ClaimAsync(7, default))!.Input!["ticketId"].ToString());
+        Assert.Equal(7, Assert.Single(await hub.PendingAsync(default)).TaskId);
+        Assert.Equal(new Answer(3, "yes"), Assert.Single(await hub.AnswersAsync(7, default)));
+    }
+
     [Fact]
     public async Task ABusyInstance_DoesNotKeepTheAgentFromNewWork()
     {

@@ -17,7 +17,12 @@ public static class Checks
                 return "no key yet; run: HBHDeveloper set-key";
             using var hub = new HubClient(config, key, log);
             var missing = Scopes.Except(await hub.PingAsync(ct)).ToList();
-            return missing.Count == 0 ? null : $"the key lacks {string.Join(", ", missing)}";
+            if (missing.Count > 0)
+                return $"the key lacks {string.Join(", ", missing)}";
+            // Reading both lists proves that the answers are understood, not only that the key is accepted.
+            await hub.PendingAsync(ct);
+            Console.WriteLine($"        {(await hub.TicketsAsync(ct)).Count} open tickets");
+            return null;
         });
         await Check($"AI backend {config.Backend.Name}", () => ICodingBackend.Create(config).ProblemAsync(ct));
         await Check(".NET SDK", async () => (await Proc.RunAsync(Proc.Find("dotnet"), ["--version"], config.Root, ct)) is { Ok: true } ? null : "dotnet does not answer");

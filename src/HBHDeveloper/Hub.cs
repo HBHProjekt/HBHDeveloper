@@ -151,11 +151,21 @@ public sealed class HubClient : IHub, IDisposable
         }
     }
 
-    private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-    private static bool True(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    // HBHApp writes most names as "TaskId" and some as "taskId".
+    private static JsonElement? Find(JsonElement e, string name)
+    {
+        foreach (var property in e.EnumerateObject())
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return property.Value;
+        return null;
+    }
+
+    private static JsonElement Field(JsonElement e, string name) => Find(e, name) ?? throw new HttpRequestException($"HBHApp answered without \"{name}\".");
+    private static string? Text(JsonElement e, string name) => Find(e, name) is { ValueKind: JsonValueKind.String } v ? v.GetString() : null;
+    private static bool True(JsonElement e, string name) => Find(e, name) is { ValueKind: JsonValueKind.True };
 
     public async Task<IReadOnlyList<string>> PingAsync(CancellationToken ct)
-        => (await CallAsync(HttpMethod.Get, Vw + "ping", null, ct, 1)).GetProperty("scopes").EnumerateArray().Select(s => s.GetString()!).ToList();
+        => Field(await CallAsync(HttpMethod.Get, Vw + "ping", null, ct, 1), "scopes").EnumerateArray().Select(s => s.GetString()!).ToList();
 
     public async Task RegisterAsync(CancellationToken ct)
     {
@@ -227,7 +237,7 @@ public sealed class HubClient : IHub, IDisposable
         {
             agentCode = _hub.AgentCode, instanceId = _instance, roleCode = _hub.AgentCode, processName = title, description, mode = "ticket", runId = Guid.NewGuid().ToString()
         }, ct, 1);
-        return True(answer, "success") ? answer.GetProperty("taskId").GetInt32() : throw new HttpRequestException($"HBHApp refused the run: {Text(answer, "error")}");
+        return True(answer, "success") ? Field(answer, "taskId").GetInt32() : throw new HttpRequestException($"HBHApp refused the run: {Text(answer, "error")}");
     }
 
     private async Task<string> UpdateAsync(string path, object body, CancellationToken ct, int tries = 3)
@@ -259,11 +269,11 @@ public sealed class HubClient : IHub, IDisposable
         {
             throw new TaskEndedException("over");
         }
-        return answer.GetProperty("messageId").GetInt32();
+        return Field(answer, "messageId").GetInt32();
     }
 
     public async Task<IReadOnlyList<Answer>> AnswersAsync(int taskId, CancellationToken ct)
-        => (await CallAsync(HttpMethod.Get, Vw + $"tasks/{taskId}/answers", null, ct)).GetProperty("answers").Deserialize<List<Answer>>(Json.Options)!;
+        => Field(await CallAsync(HttpMethod.Get, Vw + $"tasks/{taskId}/answers", null, ct), "answers").Deserialize<List<Answer>>(Json.Options)!;
 
     public async Task AttachAsync(int taskId, string name, string text, CancellationToken ct)
         => await CallAsync(HttpMethod.Post, Vw + "tasks/artifacts", new
