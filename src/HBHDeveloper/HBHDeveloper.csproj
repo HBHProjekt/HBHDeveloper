@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <InternalsVisibleTo Include="HBHDeveloper.Tests" />
+    <None Include="..\..\developer.json" Link="developer.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\guidelines\GUIDELINES.md" Link="GUIDELINES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

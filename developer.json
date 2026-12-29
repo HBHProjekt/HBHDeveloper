@@ -1,0 +1,78 @@
+{
+  // Values of one PC go to %USERPROFILE%\HBHDeveloper\developer.local.json (same shape, only what differs).
+  "hub": {
+    "baseUrl": "https://app.hbh.cz",
+    "agentCode": "hbh-developer",
+    "name": "HBH Developer",
+    "department": "Support",
+    "pollSeconds": 30,
+    "pickUpTickets": true
+  },
+  "backend": { "name": "claude-code", "model": "", "executable": "", "turnTimeoutMinutes": 40 },
+  "limits": {
+    "jobsPerDay": 10,
+    "repairRounds": 4,
+    "jobTimeoutMinutes": 110,
+    "attemptsPerTicket": 2,
+    // Above this a person looks at the change, whatever it is.
+    "autoMaxFiles": 25,
+    "autoMaxLines": 800
+  },
+  "commit": { "authorName": "HBH Developer", "authorEmail": "hbh-developer@hbh.invalid" },
+  "repos": [
+    {
+      "name": "HBHApp",
+      "url": "https://github.com/HBHProjekt/HBHApp.git",
+      "about": "the web application (ASP.NET Core, .NET 10); its API is what the agents use",
+      "restore": ["dotnet", "restore", "HBHApp.sln", "--configfile", "nuget.config"],
+      "restoreEnvironment": { "GITHUB_PACKAGES_TOKEN": "GITHUB_PACKAGES_TOKEN" },
+      "verify": [
+        ["dotnet", "format", "whitespace", "HBHApp.sln", "--no-restore"],
+        ["dotnet", "build", "HBHApp.sln", "-c", "Release", "--no-restore", "-nologo", "-v", "q"],
+        ["dotnet", "test", "HBHApp.sln", "-c", "Release", "--no-build", "--nologo", "--logger", "trx", "--results-directory", "{results}"]
+      ],
+      "protected": [
+        { "path": ".github/**", "why": "changes how the app is built or deployed" },
+        { "path": "**/*.csproj", "why": "changes the build or a dependency" },
+        { "path": "**/*.props", "why": "changes the build or a dependency" },
+        { "path": "**/*.targets", "why": "changes the build or a dependency" },
+        { "path": "nuget.config", "why": "changes where packages come from" },
+        { "path": "global.json", "why": "changes the build or a dependency" },
+        { "path": ".config/**", "why": "changes the build tools" },
+        { "path": "**/appsettings*.json", "why": "changes settings of the running app" },
+        { "path": "web.config", "why": "changes settings of the running app" },
+        { "path": "Migrations/**", "why": "changes the database" },
+        { "path": "Data/**", "why": "changes how data is stored" },
+        { "path": "Services/PermissionCatalog.cs", "why": "changes permissions" },
+        { "path": "Services/*Scopes.cs", "why": "changes what API keys may do" },
+        { "path": "Models/Api/**", "why": "takes something away from the API other systems use", "onlyRemovals": true },
+        { "path": "Services/Support/IssueHandoff*.cs", "why": "changes the rules this developer works by" },
+        { "path": "Services/VirtualWorkforce/Health/**", "why": "changes the watch over the agents" }
+      ]
+    },
+    {
+      "name": "HBHVirtualWorkforce",
+      "url": "https://github.com/HBHProjekt/HBHVirtualWorkforce.git",
+      "about": "the orchestrator of the virtual employees (.NET 8); employees/*.yaml define them, src/ holds their steps",
+      "restore": ["dotnet", "restore", "VirtualWorkforce.sln", "--configfile", "nuget.config"],
+      "restoreEnvironment": { "GITHUB_TOKEN": "GITHUB_PACKAGES_TOKEN", "GITHUB_USERNAME": "=HBHProjekt" },
+      // This PC has only the .NET 10 runtime; the deployment tests on .NET 8.
+      "environment": { "DOTNET_ROLL_FORWARD": "Major" },
+      "verify": [
+        ["dotnet", "build", "VirtualWorkforce.sln", "-c", "Release", "--no-restore", "-nologo", "-v", "q"],
+        ["dotnet", "test", "VirtualWorkforce.sln", "-c", "Release", "--no-build", "--nologo", "--logger", "trx", "--results-directory", "{results}"]
+      ],
+      "protected": [
+        { "path": ".github/**", "why": "changes how the workforce is built or deployed" },
+        { "path": "**/*.csproj", "why": "changes the build or a dependency" },
+        { "path": "**/*.props", "why": "changes the build or a dependency" },
+        { "path": "**/*.targets", "why": "changes the build or a dependency" },
+        { "path": "nuget.config", "why": "changes where packages come from" },
+        { "path": "scripts/**", "why": "changes the server's setup" },
+        { "path": "config/**", "why": "changes settings of the agents" },
+        { "path": "**/appsettings*.json", "why": "changes settings of the running workforce" },
+        { "path": "employees/**", "why": "steers an agent: its instructions, schedule or steps" }
+      ]
+    }
+  ]
+}

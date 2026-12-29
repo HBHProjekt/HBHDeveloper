@@ -1,0 +1,8 @@
+bin/
+obj/
+publish/
+TestResults/
+*.user
+.vs/
+api-key.dat
+developer.local.json
