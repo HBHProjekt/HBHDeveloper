@@ -32,7 +32,7 @@ public sealed class Verifier(DeveloperConfig config, Workspace workspace, Log lo
             if (!string.IsNullOrEmpty(value))
                 env[name] = value;
         }
-        var restore = await RunAsync(repo.Restore, checkout, env, null, ct);
+        var restore = await RunAsync(repo.Restore, checkout, env, ct);
         if (!restore.Ok)
             throw new InvalidOperationException($"The packages of {repo.Name} could not be restored: {Proc.Tail(restore.All, 1500)}");
     }
@@ -42,11 +42,14 @@ public sealed class Verifier(DeveloperConfig config, Workspace workspace, Log lo
         var results = Path.Combine(config.Root, "results", Guid.NewGuid().ToString("N"));
         try
         {
-            foreach (var command in repo.Verify)
+            var changed = (await workspace.ChangesAsync(checkout, ct)).Files.Where(f => f.Status != "D").Select(f => f.Path).ToList();
+            foreach (var template in repo.Verify)
             {
+                if (Fill(template, results, changed) is not { } command)
+                    continue;
                 var isTest = command.Contains("test");
                 doing(isTest ? $"Testing {repo.Name}" : command.Contains("build") ? $"Building {repo.Name}" : $"Checking {repo.Name}");
-                var run = await RunAsync(command, checkout, Environment(repo), results, ct);
+                var run = await RunAsync(command, checkout, Environment(repo), ct);
                 if (!isTest)
                 {
                     if (!run.Ok)
@@ -97,8 +100,9 @@ public sealed class Verifier(DeveloperConfig config, Workspace workspace, Log lo
             if (checkout.BaseSha != sha)
                 return [];  // main moved: the change is put on top of it and tested again before any push.
             await PrepareAsync(repo, checkout, ct);
-            foreach (var command in repo.Verify)
-                await RunAsync(command, checkout, Environment(repo), results, ct);
+            foreach (var template in repo.Verify)
+                if (Fill(template, results, []) is { } command)
+                    await RunAsync(command, checkout, Environment(repo), ct);
             var (total, failed) = ReadResults(results);
             if (total == 0)
                 return [];
@@ -119,8 +123,13 @@ public sealed class Verifier(DeveloperConfig config, Workspace workspace, Log lo
         ["MSBUILDDISABLENODEREUSE"] = "1", ["UseSharedCompilation"] = "false"
     };
 
-    private static Task<ProcResult> RunAsync(List<string> command, Checkout checkout, Dictionary<string, string> env, string? results, CancellationToken ct)
-        => Proc.RunAsync(Proc.Find(command[0]), command.Skip(1).Select(a => a.Replace("{results}", results ?? "")), checkout.Path, ct, env, timeout: CommandLimit);
+    private static Task<ProcResult> RunAsync(List<string> command, Checkout checkout, Dictionary<string, string> env, CancellationToken ct)
+        => Proc.RunAsync(Proc.Find(command[0]), command.Skip(1), checkout.Path, ct, env, timeout: CommandLimit);
+
+    /// <summary>Puts in the results folder and the changed files; null for a command about changed files when there are none.</summary>
+    internal static List<string>? Fill(List<string> template, string results, IReadOnlyList<string> changed)
+        => template.Contains("{changed}") && changed.Count == 0 ? null
+            : template.SelectMany(a => a == "{changed}" ? changed : [a.Replace("{results}", results)]).ToList();
 
     internal static (int Total, Dictionary<string, string> Failed) ReadResults(string folder)
     {

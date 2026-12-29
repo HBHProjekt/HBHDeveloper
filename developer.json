@@ -27,7 +27,8 @@
       "restore": ["dotnet", "restore", "HBHApp.sln", "--configfile", "nuget.config"],
       "restoreEnvironment": { "GITHUB_PACKAGES_TOKEN": "GITHUB_PACKAGES_TOKEN" },
       "verify": [
-        ["dotnet", "format", "whitespace", "HBHApp.sln", "--no-restore"],
+        // Only the files of the change: what others left unformatted is not ours to touch.
+        ["dotnet", "format", "whitespace", "HBHApp.sln", "--no-restore", "--include", "{changed}"],
         ["dotnet", "build", "HBHApp.sln", "-c", "Release", "--no-restore", "-nologo", "-v", "q"],
         ["dotnet", "test", "HBHApp.sln", "-c", "Release", "--no-build", "--nologo", "--logger", "trx", "--results-directory", "{results}"]
       ],

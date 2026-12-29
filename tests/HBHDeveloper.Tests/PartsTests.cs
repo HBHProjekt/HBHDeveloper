@@ -82,6 +82,15 @@ public sealed class PartsTests
     }
 
     [Fact]
+    public void OnlyChangedFiles_AreFormatted()
+    {
+        var format = App.Verify[0];
+        Assert.Null(Verifier.Fill(format, "r", []));
+        Assert.Equal(["--include", "a.cs", "b.cs"], Verifier.Fill(format, "r", ["a.cs", "b.cs"])![^3..]);
+        Assert.Equal("r", Verifier.Fill(App.Verify[^1], "r", [])![^1]);
+    }
+
+    [Fact]
     public void TestResults_AreRead()
     {
         var folder = Directory.CreateTempSubdirectory("trx").FullName;
